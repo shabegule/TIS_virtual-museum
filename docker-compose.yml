@@ -1,0 +1,48 @@
+name: virtual-museum
+x-healthcheck: &service-healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+  interval: 5s
+  timeout: 3s
+  retries: 5
+  start_period: 5s
+
+services:
+  collection:
+    build:
+      context: .
+      dockerfile: docker/collection.Dockerfile
+    environment:
+      DATABASE_URL: sqlite:////data/collection.sqlite3
+      CURATOR_TOKEN: ${CURATOR_TOKEN:-museum-demo-curator}
+      REQUEST_TIMEOUT_SECONDS: ${REQUEST_TIMEOUT_SECONDS:-2}
+    ports: ["127.0.0.1:8001:8000"]
+    volumes: [collection-db:/data]
+    healthcheck: *service-healthcheck
+  exhibitions:
+    build:
+      context: .
+      dockerfile: docker/exhibitions.Dockerfile
+    environment:
+      DATABASE_URL: sqlite:////data/exhibitions.sqlite3
+      COLLECTION_SERVICE_URL: http://collection:8000
+      CURATOR_TOKEN: ${CURATOR_TOKEN:-museum-demo-curator}
+      REQUEST_TIMEOUT_SECONDS: ${REQUEST_TIMEOUT_SECONDS:-2}
+    ports: ["127.0.0.1:8002:8000"]
+    volumes: [exhibitions-db:/data]
+    healthcheck: *service-healthcheck
+  visits:
+    build:
+      context: .
+      dockerfile: docker/visits.Dockerfile
+    environment:
+      DATABASE_URL: sqlite:////data/visits.sqlite3
+      EXHIBITIONS_SERVICE_URL: http://exhibitions:8000
+      REQUEST_TIMEOUT_SECONDS: ${REQUEST_TIMEOUT_SECONDS:-2}
+    ports: ["127.0.0.1:8003:8000"]
+    volumes: [visits-db:/data]
+    healthcheck: *service-healthcheck
+
+volumes:
+  collection-db:
+  exhibitions-db:
+  visits-db:
